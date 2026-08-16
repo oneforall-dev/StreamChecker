@@ -6,17 +6,103 @@
   const peers = new Set();
   const previous = new WeakMap();
   const videoPrevious = new WeakMap();
+  const trackedVideos = new Set();
+  const renderedFrames = new WeakMap();
+  const audioMeters = new WeakMap();
+  const networkSamples = [];
+  const rememberResource = entry => {
+    if (!entry || !["fetch", "xmlhttprequest", "video"].includes(entry.initiatorType)) return;
+    const bytes = Number(entry.transferSize || entry.encodedBodySize || 0);
+    const duration = Number(entry.duration || 0);
+    if (bytes <= 0 || duration <= 0) return;
+    networkSamples.push({ at: performance.now(), bytes, duration });
+    while (networkSamples.length > 120) networkSamples.shift();
+  };
+  try {
+    performance.getEntriesByType("resource").forEach(rememberResource);
+    new PerformanceObserver(list => list.getEntries().forEach(rememberResource)).observe({ type: "resource", buffered: true });
+  } catch {}
+  const rememberVideo = media => {
+    if (!(media instanceof HTMLVideoElement)) return;
+    trackedVideos.add(media);
+    if (typeof media.requestVideoFrameCallback !== "function" || renderedFrames.has(media)) return;
+    const counter = { total: 0, active: true };
+    renderedFrames.set(media, counter);
+    const countFrame = () => {
+      if (!counter.active || !media.isConnected) { counter.active = false; return; }
+      counter.total += 1;
+      media.requestVideoFrameCallback(countFrame);
+    };
+    media.requestVideoFrameCallback(countFrame);
+  };
+  const ensureAudioMeter = video => {
+    if (audioMeters.has(video) || typeof video.captureStream !== "function") return audioMeters.get(video) || null;
+    try {
+      const stream = video.captureStream();
+      if (!stream.getAudioTracks().length) return null;
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return null;
+      const context = new AudioContextClass();
+      const source = context.createMediaStreamSource(stream);
+      const analyser = context.createAnalyser();
+      const kHighpass = context.createBiquadFilter();
+      const kShelf = context.createBiquadFilter();
+      const loudnessAnalyser = context.createAnalyser();
+      const silent = context.createGain();
+      analyser.fftSize = 2048;
+      analyser.smoothingTimeConstant = .45;
+      kHighpass.type="highpass";kHighpass.frequency.value=38;kHighpass.Q.value=.5;
+      kShelf.type="highshelf";kShelf.frequency.value=1682;kShelf.gain.value=4;
+      loudnessAnalyser.fftSize=2048;loudnessAnalyser.smoothingTimeConstant=.25;
+      silent.gain.value = 0;
+      source.connect(analyser);analyser.connect(silent);source.connect(kHighpass);kHighpass.connect(kShelf);kShelf.connect(loudnessAnalyser);loudnessAnalyser.connect(silent);silent.connect(context.destination);
+      context.resume().catch(()=>{});
+      const meter = { context, analyser, loudnessAnalyser, samples:new Float32Array(analyser.fftSize), loudnessSamples:new Float32Array(loudnessAnalyser.fftSize), loudnessEnergy:[], db:-100, peakDb:-100, lufs:-100, clipPct:0, clipCount:0, clippingActive:false, silenceSince:0, silenceSeconds:0, hadAudio:false, gapSince:0, gapActive:false, interruptionCount:0, available:false, timer:null };
+      audioMeters.set(video,meter);
+      meter.timer=setInterval(()=>{
+        if(!video.isConnected){clearInterval(meter.timer);context.close().catch(()=>{});return}
+        try{
+          if(context.state!=="running"){context.resume().catch(()=>{});return}
+          analyser.getFloatTimeDomainData(meter.samples);loudnessAnalyser.getFloatTimeDomainData(meter.loudnessSamples);let sum=0,peak=0,clipped=0,loudnessSum=0;
+          for(const sample of meter.samples){sum+=sample*sample;peak=Math.max(peak,Math.abs(sample));if(Math.abs(sample)>=.999)clipped++}
+          for(const sample of meter.loudnessSamples)loudnessSum+=sample*sample;
+          const rms=Math.sqrt(sum/meter.samples.length),now=performance.now();
+          meter.db=Math.max(-100,20*Math.log10(Math.max(rms,1e-5)));
+          const currentPeak=Math.max(-100,20*Math.log10(Math.max(peak,1e-5)));
+          meter.peakDb=Math.max(currentPeak,meter.peakDb-.12);
+          meter.loudnessEnergy.push(loudnessSum/meter.loudnessSamples.length);if(meter.loudnessEnergy.length>4)meter.loudnessEnergy.shift();
+          const meanEnergy=meter.loudnessEnergy.reduce((total,value)=>total+value,0)/meter.loudnessEnergy.length;
+          meter.lufs=Math.max(-100,-.691+10*Math.log10(Math.max(meanEnergy,1e-10)));
+          meter.clipPct=clipped/meter.samples.length*100;if(clipped>0&&!meter.clippingActive)meter.clipCount++;meter.clippingActive=clipped>0;
+          if(meter.db<-55){if(!meter.silenceSince)meter.silenceSince=now;meter.silenceSeconds=(now-meter.silenceSince)/1000}else{meter.silenceSince=0;meter.silenceSeconds=0}
+          if(meter.db>-45){meter.hadAudio=true;meter.gapSince=0;meter.gapActive=false}else if(meter.hadAudio&&meter.db<-55){if(!meter.gapSince)meter.gapSince=now;if(!meter.gapActive&&now-meter.gapSince>=750){meter.gapActive=true;meter.interruptionCount++}}
+          meter.available=true;
+          window.postMessage({source:"stream-pulse",type:"audio-level",payload:{audioAvailable:true,audioDb:meter.db,audioPeakDb:meter.peakDb,audioLufs:meter.lufs,audioClipPct:meter.clipPct,audioClipCount:meter.clipCount,audioSilenceSeconds:meter.silenceSeconds,audioInterruptionCount:meter.interruptionCount,audioInterruptionActive:meter.gapActive}},"*");
+        }catch{}
+      },125);
+      return meter;
+    } catch { return null; }
+  };
+  document.addEventListener("play", event => rememberVideo(event.target), true);
+  document.addEventListener("playing", event => rememberVideo(event.target), true);
+  if (window.HTMLMediaElement?.prototype?.play) {
+    const nativePlay = window.HTMLMediaElement.prototype.play;
+    window.HTMLMediaElement.prototype.play = function(...args) { rememberVideo(this); return nativePlay.apply(this,args); };
+  }
 
   function readVisibleVideo() {
-    if (localStorage.getItem("streamPulseTab") !== "receiver") return null;
-    const videos = [...document.querySelectorAll("video")]
+    const receiverPage=localStorage.getItem("streamPulseTab")==="receiver"||/\/home\/play(?:\/|$)/i.test(location.pathname);
+    if (!receiverPage) return null;
+    document.querySelectorAll("video").forEach(rememberVideo);
+    const videos = [...new Set([...trackedVideos,...document.querySelectorAll("video")])]
       .filter(video => video.videoWidth > 0 && video.videoHeight > 0 && !video.paused && !video.ended)
       .sort((a, b) => (b.clientWidth * b.clientHeight) - (a.clientWidth * a.clientHeight));
     const video = videos[0];
     if (!video) return null;
+    const audioMeter = ensureAudioMeter(video);
     const quality = typeof video.getVideoPlaybackQuality === "function" ? video.getVideoPlaybackQuality() : null;
     const now = performance.now();
-    const total = Number(quality?.totalVideoFrames || video.webkitDecodedFrameCount || 0);
+    const total = Number(quality?.totalVideoFrames || video.webkitDecodedFrameCount || renderedFrames.get(video)?.total || 0);
     const droppedTotal = Number(quality?.droppedVideoFrames || video.webkitDroppedFrameCount || 0);
     const old = videoPrevious.get(video) || { now, total, droppedTotal, currentTime: video.currentTime, freezeCount: 0, blackTicks: 0, canvas: null };
     const elapsed = Math.max((now - old.now) / 1000, .1);
@@ -35,13 +121,47 @@
     } catch {}
     const rawBlack=blackSampleAvailable&&darkRatio>=.97&&meanBrightness<12;
     const blackTicks=rawBlack?(old.blackTicks||0)+1:0;
+    let bufferSeconds = 0;
+    try {
+      for (let i = 0; i < video.buffered.length; i++) {
+        if (video.buffered.start(i) <= video.currentTime + .25 && video.buffered.end(i) >= video.currentTime) {
+          bufferSeconds = Math.max(0, video.buffered.end(i) - video.currentTime);
+          break;
+        }
+      }
+    } catch {}
+    const recentDownloads = networkSamples.filter(sample => now - sample.at <= 15000);
+    const downloadBytes = recentDownloads.reduce((sum, sample) => sum + sample.bytes, 0);
+    const firstAt = recentDownloads.length ? recentDownloads[0].at : now;
+    const downloadWindow = Math.max(1, Math.min(15, (now - firstAt) / 1000));
+    const httpBitrate = downloadBytes * 8 / downloadWindow;
+    const durations = recentDownloads.map(sample => sample.duration);
+    const meanDuration = durations.length ? durations.reduce((sum, value) => sum + value, 0) / durations.length : 0;
+    const durationVariance = durations.length > 1 ? durations.reduce((sum, value) => sum + (value - meanDuration) ** 2, 0) / durations.length : 0;
+    const downloadVariationPct = meanDuration ? Math.sqrt(durationVariance) / meanDuration * 100 : 0;
+    const slowDownloads = durations.filter(value => value >= 2000).length;
+    const audioDb=audioMeter?.db??-100,audioPeakDb=audioMeter?.peakDb??-100,audioAvailable=!!audioMeter?.available,audioSilenceSeconds=audioMeter?.silenceSeconds||0;
     videoPrevious.set(video, { now, total, droppedTotal, currentTime: video.currentTime, freezeCount, blackTicks, canvas });
     return {
       detected: true,
       mediaFallback: true,
+      httpEstimated: recentDownloads.length > 0,
       state: "connected",
       bytesIn: 0,
-      bitrateIn: 0,
+      bitrateIn: httpBitrate,
+      downloadVariationPct,
+      downloadSamples: recentDownloads.length,
+      slowDownloads,
+      playbackBufferSeconds: bufferSeconds,
+      audioAvailable,
+      audioDb,
+      audioPeakDb: audioAvailable?audioMeter.peakDb:-100,
+      audioLufs: audioAvailable?audioMeter.lufs:-100,
+      audioClipPct: audioAvailable?audioMeter.clipPct:0,
+      audioClipCount: audioAvailable?audioMeter.clipCount:0,
+      audioInterruptionCount: audioAvailable?audioMeter.interruptionCount:0,
+      audioInterruptionActive: audioAvailable?audioMeter.gapActive:false,
+      audioSilenceSeconds,
       decodeFps: Math.max(0, Math.round(decodedDelta / elapsed)),
       framesDecoded: total,
       framesDropped: droppedTotal,

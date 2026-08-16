@@ -9,13 +9,17 @@ No contiene datos de demostración. Las cifras provienen de `RTCPeerConnection.g
 - Semáforos individuales y salud general en directo.
 - Calificación acumulada de 1 a 5 estrellas durante la transmisión.
 - Vista Transmisor y vista Receptor.
-- Detección de frames detenidos y pantalla negra visible en el receptor.
+- Receptor con métricas WebRTC o equivalentes HTTP: descarga estimada, variación, descargas lentas y reserva de reproducción.
+- Detección de frames detenidos, congelamientos y pantalla negra visible en el receptor.
+- Análisis pasivo de audio en el receptor: dBFS, LUFS momentáneo estimado, clipping y posibles interrupciones.
 - Historial local de incidentes.
+- Informe HTML descargable al final de la sesión con mínimos, promedios, máximos, eventos, análisis y recomendaciones.
 - Panel flotante, movible, redimensionable y plegable.
 - Alertas opcionales por Telegram:
   - 🟢 inicio de transmisión;
   - 🟡 60 segundos continuos en vigilancia;
   - 🔴 2 segundos continuos en estado crítico.
+- Alerta del receptor cuando mantiene riesgo preventivo durante 10 segundos.
 - No envía mensajes de recuperación.
 
 ## Requisitos
@@ -116,6 +120,7 @@ La extensión nunca devuelve ni muestra el token ya guardado. Si el campo de tok
 - `manifest.json`: configuración Manifest V3.
 - `page-hook.js`: captura estadísticas WebRTC dentro de la página.
 - `content.js`: interfaz flotante.
+- `session-report.js`: registro acumulado e informe HTML descargable.
 - `background.js`: coordinación entre pestaña, sistema y monitor.
 - `windows-monitor.ps1`: CPU, red, GPU y notificaciones Telegram.
 - `webrtc-internals-monitor.ps1`: integración opcional con `brave://webrtc-internals`.

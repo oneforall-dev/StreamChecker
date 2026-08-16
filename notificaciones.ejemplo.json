@@ -1,5 +1,5 @@
 {
-  "enabled": false,
-  "botToken": "",
-  "chatId": ""
+  "enabled": true,
+  "botToken": "TOKEN_DE_BOTFATHER",
+  "chatId": "CHAT_ID_NUMERICO"
 }

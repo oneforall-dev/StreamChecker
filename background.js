@@ -71,6 +71,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }).catch(() => {});
     return;
   }
+  if (message?.type === "SP_RECEIVER_ALERT" && sender.tab) {
+    fetch("http://127.0.0.1:43781/receiver-alert", {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=UTF-8" },
+      body: JSON.stringify(message.payload || {}),
+      cache: "no-store"
+    }).then(r=>r.json()).then(sendResponse).catch(error=>sendResponse({ok:false,error:String(error)}));
+    return true;
+  }
   if (["SP_GET_NOTIFICATION_CONFIG","SP_SAVE_NOTIFICATION_CONFIG","SP_TEST_NOTIFICATION"].includes(message?.type)) {
     const route=message.type==="SP_GET_NOTIFICATION_CONFIG"?"config":message.type==="SP_SAVE_NOTIFICATION_CONFIG"?"config":"test";
     const method=message.type==="SP_GET_NOTIFICATION_CONFIG"?"GET":"POST";

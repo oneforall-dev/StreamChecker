@@ -10,7 +10,7 @@ if not exist "%BRAVE%" set "BRAVE=%LOCALAPPDATA%\BraveSoftware\Brave-Browser\App
 
 echo.
 echo =============================================
-echo       STREAM PULSE 1.18.0 - ACTUALIZADOR
+echo       STREAM PULSE 1.24.0 - ACTUALIZADOR
 echo =============================================
 echo.
 echo Copiando la version actual a una carpeta fija...
@@ -34,7 +34,7 @@ echo 2. Activa Modo desarrollador.
 echo 3. Pulsa Cargar extension sin empaquetar.
 echo 4. Selecciona la carpeta que se acaba de abrir:
 echo    %DEST%
-echo 5. Comprueba que diga Version 1.18.0.
+echo 5. Comprueba que diga Version 1.24.0.
 echo 6. Cierra la pestana antigua de la reunion y abre una nueva.
 echo 7. Para datos completos del receptor usa ABRIR-BRAVE-MONITOREADO.bat.
 echo.

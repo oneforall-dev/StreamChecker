@@ -154,6 +154,12 @@ while ($true) {
     if ($method -eq 'POST' -and $path -eq '/health') {
       if ($requestData) { Update-StreamPulseHealth $requestData }
       $json = '{"ok":true}'
+    } elseif ($method -eq 'POST' -and $path -eq '/receiver-alert') {
+      $circle = if ([string]$requestData.level -eq 'red') { $script:redCircle } else { $script:yellowCircle }
+      $label = if ([string]$requestData.level -eq 'red') { 'ALERTA CRITICA' } else { 'VIGILAR' }
+      Write-NotificationAudit "TRIGGER receiver level=$($requestData.level) score=$($requestData.score)"
+      $alert = Send-StreamPulseTelegram "$circle STREAM PULSE - RECEPTOR - $label`nEl receptor mantuvo riesgo durante 10 segundos.`n`nRiesgo: $($requestData.score)/100`nMotivos: $($requestData.reasons)"
+      $json = ($alert | ConvertTo-Json -Compress)
     } elseif ($method -eq 'GET' -and $path -eq '/config') {
       $config = if (Test-Path -LiteralPath $script:notificationConfig) { Get-Content -Raw -LiteralPath $script:notificationConfig | ConvertFrom-Json } else { $null }
       $configuredChat = if ($config -and $config.chatId) { [string]$config.chatId } else { '' }
