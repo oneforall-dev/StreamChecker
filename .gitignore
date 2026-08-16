@@ -1,0 +1,7 @@
+notificaciones.json
+notificaciones-audit.log
+notificaciones-error.log
+webrtc-internals-stats.json
+*.zip
+*.log
+.DS_Store

@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Stream Pulse para JW Stream",
+  "version": "1.18.0",
+  "description": "Muestra estadísticas WebRTC reales y el estado del PC durante una reunión en stream.jw.org.",
+  "permissions": ["system.cpu", "system.memory", "storage"],
+  "host_permissions": ["https://*.jw.org/*", "http://127.0.0.1:43781/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{
+    "matches": ["https://*.jw.org/*"],
+    "js": ["page-hook.js"],
+    "run_at": "document_start",
+    "world": "MAIN",
+    "all_frames": true,
+    "match_about_blank": true,
+    "match_origin_as_fallback": true
+  }, {
+    "matches": ["https://*.jw.org/*"],
+    "js": ["content.js"],
+    "run_at": "document_start",
+    "all_frames": true,
+    "match_about_blank": true,
+    "match_origin_as_fallback": true
+  }],
+  "web_accessible_resources": [{
+    "resources": ["page-hook.js"],
+    "matches": ["https://*.jw.org/*"]
+  }]
+}

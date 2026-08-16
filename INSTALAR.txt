@@ -1,0 +1,25 @@
+STREAM PULSE PARA BRAVE
+
+METODO RECOMENDADO
+Ejecuta INSTALAR-O-ACTUALIZAR.bat. Instala la extensión en una carpeta fija
+para evitar que Brave siga usando una copia antigua después de actualizar.
+
+INSTALACION RAPIDA
+1. Ejecuta INSTALAR-STREAM-PULSE.bat.
+2. Sigue las instrucciones que aparecen en pantalla.
+3. Después ejecuta ABRIR-REUNION.bat.
+   Este archivo inicia también el monitor local de Ethernet y GPU.
+
+INSTALACION MANUAL
+1. Abre Brave y escribe: brave://extensions
+2. Activa "Modo desarrollador" arriba a la derecha.
+3. Pulsa "Cargar extensión sin empaquetar".
+4. Selecciona esta carpeta: stream-pulse-brave
+5. Cierra y vuelve a abrir la página de stream.jw.org.
+6. Entra a la reunión. Abajo a la derecha aparecerá "Ver salud del stream".
+
+IMPORTANTE
+- Los datos WebRTC son reales y se leen únicamente dentro de la pestaña de stream.jw.org.
+- CPU y RAM son datos reales del PC proporcionados por Brave.
+- Brave no ofrece una API para consultar el porcentaje de uso de la GPU en Windows; por eso no se inventa ese valor.
+- Si la reunión ya estaba abierta cuando instalaste la extensión, recarga la pestaña antes de comenzar el stream.
